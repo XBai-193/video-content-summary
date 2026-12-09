@@ -1,7 +1,6 @@
 ---
 name: video-content-summary
-description: This skill should be used when the user wants to understand, summarize, or extract key points from a video, whether it is a remote URL (YouTube, Bilibili, 抖音, 微博等) or a local video file (mp4, mkv, mov, flv, webm). It runs a full pipeline — probe media, obtain text via subtitles or speech recognition, sample keyframes with text-triggered timing, fuse text and visual information by timestamp, and render a dark-theme HTML report. Trigger phrases include "总结这个视频", "这个视频讲了什么", "解析一下这个视频", "帮我看这个视频", "视频内容总结", "summarize this video", "what is this video about", "extract key points from this video".
-agent_created: true
+description: This skill should be used when the user wants to understand, summarize, or extract key points from a video, whether it is a remote URL (YouTube, Bilibili, 抖音, 微博等) or a local video file (mp4, mkv, mov, flv, webm). It runs a full pipeline — probe media, obtain text via subtitles or speech recognition, sample keyframes with text-triggered timing, fuse text and visual information by timestamp, and render a dark-theme HTML report. Trigger phrases include "总结这个视频", "这个视频讲了什么", "解析一下这个视频", "帮我看这个视频", "视频内容总结", "summarize this video", "what is this video about", "extract key points from this video". Agent-agnostic: relies only on shell commands (ffmpeg / yt-dlp / whisper) plus the host agent's own file and image viewing abilities.
 ---
 
 # 视频内容解析总结
@@ -33,7 +32,7 @@ command -v ffmpeg ffprobe yt-dlp
 
 ## 工作流
 
-技能根目录记为 `SKILL_DIR`（通常为 `~/.workbuddy/skills/video-content-summary`）。
+技能根目录记为 `SKILL_DIR`，即本 SKILL.md 所在目录。不同 Agent 的安装路径不同（如 `~/.claude/skills/`、`~/.workbuddy/skills/`、项目内 `.skills/` 等），不要写死路径，用实际路径替换。
 
 ### Step 1 获取媒体
 
@@ -64,9 +63,20 @@ bash "$SKILL_DIR/scripts/probe_media.sh" "<MEDIA>"
 bash "$SKILL_DIR/scripts/extract_audio.sh" "<MEDIA>" "outputs/video-summary/<slug>/audio.mp3"
 ```
 
-随后通过 `ToolSearch({ tool_names: ["AudioTranscribe"] })` 加载 schema，再用 `DeferExecuteTool` 传入 `filePath` 绝对路径。输出形如 `[0:13.120,1:13.320,1] 文本`，按 `分*60+秒` 换算成秒区间。
+然后调用当前 Agent 可用的任意 ASR 能力（内置转写工具、语音转写 Skill、或本地 whisper CLI 均可）转写该音频。本技能不绑定任何特定 Agent 的工具接口，只要能拿到「带时间戳的文本」即可。
 
-超过 5 小时或 1 GB 的媒体先按时间切段分别转写，再按偏移拼接。
+**通用本地兜底方案**：若当前 Agent 没有内置 ASR 工具，用 `whisper.cpp` 或 `faster-whisper`：
+
+```bash
+# faster-whisper（需 pip install faster-whisper）
+faster-whisper "audio.mp3" --model small --language zh --output_format srt --output_dir "outputs/video-summary/<slug>"
+
+# 或 whisper.cpp 输出 SRT 后解析时间戳
+```
+
+无论用哪种方式，最终文本需带时间戳，格式形如 `[0:13.120,1:13.320,1] 文本`（`[起始, 结束, 说话人]`，单位 `分:秒.毫秒`），或 SRT 的 `00:00:13,120 --> 00:01:13,320`。按 `分*60+秒` 换算成秒区间。
+
+超过 5 小时或 1 GB 的媒体先按时间切段分别转写，再按偏移拼接。具体工具选型与输出解析见 `references/asr-and-alignment.md`。
 
 ### Step 4 抽帧与视觉核验
 
@@ -95,7 +105,7 @@ bash "$SKILL_DIR/scripts/sample_frames.sh" "<MEDIA>" "<frames目录>" 0.3 300 "5
 
 ### Step 6 生成报告
 
-复制 `assets/report-template.html`，替换其中所有 `@标记` 区域，写入 `outputs/video-summary/<slug>/<标题>.html`，然后用 `present_files` 展示。
+复制 `assets/report-template.html`，替换其中所有 `@标记` 区域，写入 `outputs/video-summary/<slug>/<标题>.html`。最后用当前 Agent 的文件展示/预览能力把报告呈现给用户（如 IDE 预览面板、文件卡片或直接给出路径）。
 
 报告必须包含：一句话总结、核心要点、时间轴索引、画面补充清单、流程复盘与局限。
 
