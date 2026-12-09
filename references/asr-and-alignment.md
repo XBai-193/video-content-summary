@@ -10,36 +10,56 @@
 
 自动字幕存在同音字、术语错误、覆盖不全的问题；即便命中字幕，若视频含大量操作演示或图表，仍需补抽帧核验。
 
-## 调用本机转写工具
+## 调用 ASR（Agent 无关）
 
-转写工具是延迟加载的，必须先查 schema 再调用：
+本技能**不绑定任何特定 Agent 的工具接口**。按当前环境从下面选一种，只要能拿到带时间戳的文本即可：
 
-1. `ToolSearch({ tool_names: ["AudioTranscribe"] })`
-2. `DeferExecuteTool({ toolName: "AudioTranscribe", params: { filePath: "<绝对路径>" } })`
+### 方式 A：Agent 内置转写能力
 
-约束：
+若当前 Agent 提供音频/视频转写工具或 Skill，直接把 `audio.mp3` 的绝对路径传给它。按它的实际输出格式解析时间戳（见下节）。
 
-- 入参只有 `filePath`，接受本地路径或可访问 URL
-- 支持 wav / mp3 / m4a / flv / mp4 / wma / 3gp / amr / aac / ogg-opus / flac
-- 上限 **1 GB 或 5 小时**，超出需先用 `ffmpeg -ss/-t` 切段分别转写，再按时间偏移拼接
+### 方式 B：本地 whisper CLI（通用兜底，离线可用）
+
+```bash
+# faster-whisper（Python 包，pip install faster-whisper）
+faster-whisper "audio.mp3" --model small --language zh --output_format srt --output_dir "outputs/video-summary/<slug>"
+
+# whisper.cpp（编译版，速度快）
+./whisper-cli -m models/ggml-small.bin -f "audio.mp3" --output-srt -l zh -of "outputs/video-summary/<slug>/transcript"
+
+# OpenAI whisper（pip install openai-whisper）
+whisper "audio.mp3" --model small --language Chinese --output_format srt --output_dir "outputs/video-summary/<slug>"
+```
+
+输出为 SRT 文件，时间戳形如 `00:00:13,120 --> 00:01:13,320`。需要说话人分离时，改用 `whisperx` 或 `pyannote` 后处理。
+
+### 方式 C：云端 ASR API
+
+任意提供词级/句级时间戳的语音识别服务均可，返回 JSON 后按字段提取 `start` / `end` / `text`。
+
+### 通用约束
+
 - 推荐输入：16 kHz 单声道 MP3（见 `scripts/extract_audio.sh`），体积约为原视频的 1/6
+- 单次处理过长音频容易超时或爆内存：**超过 1 小时先按 10 分钟切段**，分别转写后按时间偏移拼接
+- 若无任何 ASR 能力可用，明确告知用户「本环境缺少语音转写工具」，并提供上述安装命令，不要伪造文字稿
 
-## 输出格式与换算
+## 时间戳格式与换算
 
-转写结果每段形如：
-
-```
-[0:13.120,1:13.320,1]  文本内容……
-```
-
-含义为 `[起始, 结束, 说话人编号]`，时间单位是 `分:秒.毫秒`。换算成秒：
+不同工具输出格式不同，统一换算成秒区间：
 
 ```
-秒 = 分 * 60 + 秒.毫秒
+格式 1（部分 Agent 工具）： [0:13.120,1:13.320,1]  文本内容
+含义：[起始, 结束, 说话人编号]，单位 分:秒.毫秒
+
+格式 2（SRT）：
+00:00:13,120 --> 00:01:13,320
+文本内容
+
+换算规则：秒 = 分 * 60 + 秒.毫秒
 例：1:13.320 → 73.32 秒
 ```
 
-说话人编号可用于区分主持人、嘉宾、多人访谈；单人节目通常恒为同一编号。
+说话人编号（若工具支持）可用于区分主持人、嘉宾、多人访谈；单人节目通常恒为同一编号或无编号。
 
 ## 与画面帧对齐
 
