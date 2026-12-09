@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>视频内容理解总结</title>
+<style>
+  :root {
+    --bg: #151515; --card: #1e1e1e; --card2: #242424; --border: #353535;
+    --fg: #e2e2e2; --muted: #9a9a9a; --accent: #5aa9e6; --accent2: #4ec9b0;
+    --warn: #d7ba7d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 24px 64px; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; line-height: 1.75; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 6px; color: #fff; }
+  h2 { font-size: 17px; font-weight: 600; margin: 34px 0 14px; padding-left: 10px;
+    border-left: 3px solid var(--accent); color: #fff; }
+  h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; color: var(--accent2); }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 18px 20px; margin-bottom: 14px; }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .meta div { background: var(--card2); border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+  .meta b { color: var(--accent); font-weight: 500; }
+  .lead { background: linear-gradient(90deg, #1c2a33, #1e1e1e); border-left: 3px solid var(--accent2); }
+  .lead p { margin: 0; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--accent); font-weight: 500; background: var(--card2); }
+  tr:hover td { background: #232323; }
+  .t { color: var(--accent2); font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+  li { margin-bottom: 5px; }
+  .note { color: var(--warn); font-size: 12px; }
+  .muted { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 复制本模板后，替换以下所有 @标记 区域；未使用的区块整段删除 -->
+
+<h1><!--@TITLE--></h1>
+<div class="sub"><!--@SUBTITLE：来源｜时长｜生成时间--></div>
+
+<div class="card meta">
+  <!--@META：每项一个 <div><b>标签</b><br>值</div>，例如处理方式、文字稿规模、画面帧数、字幕来源 -->
+</div>
+
+<h2>一句话总结</h2>
+<div class="card lead">
+  <p><!--@LEAD--></p>
+</div>
+
+<h2>核心要点</h2>
+<div class="grid">
+  <!--@POINTS：每个主题一张卡片
+  <div class="card">
+    <h3>主题名</h3>
+    <ul><li>要点</li></ul>
+  </div>
+  -->
+</div>
+
+<h2>时间轴索引</h2>
+<div class="card">
+<table>
+<thead><tr><th style="width:92px">时间</th><th>内容</th></tr></thead>
+<tbody>
+  <!--@TIMELINE：每行 <tr><td class="t">MM:SS</td><td>内容</td></tr>，只保留有信息量的节点 -->
+</tbody>
+</table>
+</div>
+
+<h2>画面补充了什么（字幕/语音之外）</h2>
+<div class="card">
+<ul>
+  <!--@VISUAL：列出仅画面可见的信息，如配图内容、屏幕文字、图表数值 -->
+</ul>
+<p class="muted"><!--@VISUAL_NOTE：说明本视频画面信息的权重，例如"讲解型节目，语音已覆盖大部分画面内容"--></p>
+</div>
+
+<h2>流程复盘与局限</h2>
+<div class="card">
+<ul>
+  <!--@LIMITS：字幕/ASR 路径、抽帧效果、识别误差、对齐方式等 -->
+</ul>
+<p class="note"><!--@DISCLAIMER：合规与立场说明，如涉及评论类节目须注明仅为客观转述--></p>
+</div>
+
+</div>
+</body>
+</html>
