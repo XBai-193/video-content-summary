@@ -1,24 +1,38 @@
 # video-content-summary
 
-A general-purpose Agent Skill for understanding and summarizing video content. Works with **any AI agent** that supports skills — Claude Code, Cursor, Codex, Gemini CLI, WorkBuddy, and others. No vendor-specific tool calls; the skill relies only on shell commands (`ffmpeg`, `yt-dlp`, optional `whisper`) plus the host agent's own file and image viewing abilities.
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-中文版：这是一个**通用的视频内容解析 Skill**，不绑定任何特定 Agent。支持远程 URL（YouTube / Bilibili / 抖音等）和本地视频文件，输出带时间戳的结构化总结报告。
+An **agent-agnostic** Skill that turns a video — remote URL or local file — into a structured, timestamped summary. It works with any AI agent that supports Skills: Claude Code, Cursor, Codex, Gemini CLI, WorkBuddy, and others.
+
+No vendor-specific tool calls. The skill depends only on shell commands (`ffmpeg`, `yt-dlp`, optional `whisper`) plus the host agent's own file and image-viewing abilities.
+
+---
 
 ## What it does
 
-1. **Fetch media** — remote URL or local file; grab platform subtitles first, fall back to media download
-2. **Probe** — duration, resolution, codecs, subtitle tracks
-3. **Get text** — subtitles first, then ASR (Agent's built-in tool or local whisper CLI)
-4. **Sample keyframes** — scene-change + fixed-interval + text-triggered frames
-5. **Fuse** — align text segments with frames by timestamp, then summarize
-6. **Report** — dark-theme HTML with timeline index and visual-only findings
+Given a video URL or a local path, the skill runs a six-step pipeline:
+
+| Step | Action | Notes |
+|---|---|---|
+| 1. Fetch | Remote URL or local file | Tries platform subtitles first, then downloads media (≤720p) |
+| 2. Probe | `ffprobe` | Duration, resolution, codecs, subtitle tracks |
+| 3. Text | Subtitles → ASR | Subtitles preferred; ASR fallback via agent tool or local whisper |
+| 4. Frames | Three-strategy sampling | Scene-change + fixed-interval + text-triggered frames |
+| 5. Fuse | Align by timestamp | Each text segment pairs with the frames it describes |
+| 6. Report | Dark-theme HTML | Timeline index, visual-only findings, caveats |
+
+The output is a Markdown-style structured report rendered as HTML, with every conclusion tagged `[MM:SS]` so it can be verified against the original video.
+
+---
 
 ## Design principles
 
-- Subtitles are a source, not the whole story — keyframes recover charts, code, screen text, and on-screen actions
-- Text-triggered frame sampling (e.g. "look at this chart") beats uniform sampling
-- Every conclusion carries a `[MM:SS]` timestamp for verification
-- No vendor lock-in: swap in whatever ASR and file-preview tools the host agent provides
+- **Subtitles are one source, not the whole story.** Charts, code, on-screen text, and physical actions never appear in subtitles; keyframes recover them.
+- **Text-triggered sampling beats uniform sampling.** When the speaker says "look at this chart", the relevant frame usually appears 8–10 seconds later — not at the exact moment of the phrase.
+- **Timestamp alignment is the backbone.** Text and frames share one timeline, producing "semantic units" that show both what was said and what was shown.
+- **No vendor lock-in.** Swap in whatever ASR and file-preview tools the host agent provides.
+
+---
 
 ## Install
 
@@ -29,32 +43,81 @@ Copy this directory into your agent's skills folder. Common locations:
 | Claude Code | `~/.claude/skills/` |
 | Cursor | `.cursor/skills/` |
 | Codex | `~/.codex/skills/` |
+| Gemini CLI | `~/.gemini/skills/` |
 | WorkBuddy | `~/.workbuddy/skills/` |
 | Generic | any path your agent scans for `SKILL.md` |
 
-Then invoke it with a request like "总结这个视频 <URL 或本地路径>".
+The skill root (`SKILL_DIR`) is simply the directory containing `SKILL.md` — no hardcoded paths.
+
+---
+
+## Usage
+
+Invoke it with a natural request:
+
+```
+Summarize this video: <URL or local path>
+```
+
+```
+总结这个视频 <URL 或本地路径>
+```
+
+Other recognized prompts: "这个视频讲了什么", "解析一下这个视频", "what is this video about", "extract key points from this video".
+
+Artifacts are written to `outputs/video-summary/<slug>/`:
+
+```
+audio.mp3              ASR-ready audio (16 kHz mono)
+frames/                sampled keyframes + manifest.log
+<标题>.html            final report
+```
+
+---
 
 ## Requirements
 
-- `ffmpeg` / `ffprobe` (executables, not the PyPI package)
-- `yt-dlp` for remote URLs
-- One ASR capability: the agent's built-in transcription tool, or `faster-whisper` / `whisper.cpp` / OpenAI `whisper` installed locally
-- Optional: `playwright-cli` for sites with anti-bot protection (see `references/troubleshooting.md`)
+| Dependency | Required | Purpose |
+|---|---|---|
+| `ffmpeg` / `ffprobe` | Yes | Media probing, audio extraction, frame sampling |
+| `yt-dlp` | For remote URLs | Subtitle fetch and media download |
+| ASR capability | When no subtitles | Agent's built-in transcription tool, or local `faster-whisper` / `whisper.cpp` / OpenAI `whisper` |
+| `playwright-cli` | Optional | Anti-bot sites (see `references/troubleshooting.md`) |
+
+`ffmpeg` must be the executable, not the PyPI package of the same name.
+
+Local ASR fallback examples:
+
+```bash
+pip install faster-whisper
+faster-whisper "audio.mp3" --model small --language zh --output_format srt --output_dir "outputs/video-summary/<slug>"
+```
+
+---
 
 ## Contents
 
 ```
-SKILL.md                          workflow and resources
+SKILL.md                          workflow and resource index
 scripts/fetch_media.sh            remote/local media intake
 scripts/probe_media.sh            stream inspection
-scripts/extract_audio.sh          16 kHz mono MP3 for ASR
+scripts/extract_audio.sh          16 kHz mono MP3 extraction
 scripts/sample_frames.sh          three-strategy frame sampling
-references/asr-and-alignment.md   text sources, timestamp alignment
-references/frame-sampling.md      sampling strategies and budget
-references/troubleshooting.md     environment, anti-bot, error handling
-assets/report-template.html       dark-theme report template
+references/asr-and-alignment.md   text source priority, timestamp alignment
+references/frame-sampling.md      sampling strategies and frame budget
+references/troubleshooting.md     environment, anti-bot, common errors
+assets/report-template.html       dark-theme report template (with @markers)
 ```
+
+---
+
+## Notes
+
+- Only process content you are authorized to access; respect site terms and local law.
+- Commentary programs are summarized objectively without endorsing viewpoints.
+- Territorial and sovereignty-related wording follows standard formal usage.
+- Model names, figures, and proper nouns are cross-checked against frames; uncertain items are flagged rather than invented.
 
 ## License
 
-Use freely; attribute if you fork and publish.
+Use freely. If you fork and publish, please attribute the source.
